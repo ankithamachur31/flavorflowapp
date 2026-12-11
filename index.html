@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlavorFlow: clickable walkthrough</title>
+<meta name="description" content="A clickable walkthrough of FlavorFlow, a Django food-ordering app with an AI dish assistant and Razorpay payments.">
+<meta property="og:title" content="FlavorFlow: clickable walkthrough">
+<meta property="og:description" content="Every screen of FlavorFlow, a Django food-ordering app, with why each screen works the way it does and the code behind it.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍔</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --cream:#FFF8F0; --card:#FFFFFF; --ink:#192B3A; --ink-soft:#5E6B76; --line:#EDE7E0;
+  --orange:#F26A35; --orange-dark:#DF5525; --orange-soft:#FFEBDF; --sun-soft:#FFF4D6;
+  --green:#258447; --green-soft:#E4F3E9; --red:#C9403B; --red-soft:#FBE7E6;
+  --navy-2:#29485D; --desk:#F1EAE2;
+  --font:"Inter","Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--desk);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.45}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+h1,h2,h3{margin:0;text-wrap:balance}
+a{color:inherit}
+
+/* ---------- stage + side panel ---------- */
+.stage{display:grid;grid-template-columns:minmax(260px,350px) auto;gap:32px;justify-content:center;align-items:start;padding:28px 16px;min-height:100%}
+.panel{display:flex;flex-direction:column;gap:14px}
+.panel h1{font-size:21px;line-height:1.25}
+.panel h1 span{color:var(--orange)}
+.panel .sub{color:var(--ink-soft);font-size:13px;margin-top:6px}
+.panel .sub a{font-weight:700}
+.box{background:var(--card);border-radius:14px;padding:14px;border:1px solid var(--line)}
+.box h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:8px;font-weight:700}
+.pseg{display:grid;grid-template-columns:1fr 1fr;background:var(--cream);border-radius:10px;padding:4px;gap:4px}
+.pseg button{border:0;background:transparent;border-radius:8px;padding:8px 6px;font-weight:700;font-size:13px;text-align:center}
+.pseg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.pseg small{display:block;font-weight:400;font-size:11px;opacity:.85}
+.lbl{font-size:12px;font-weight:700;margin:10px 0 6px}
+.lbl:first-of-type{margin-top:0}
+.jump{display:flex;flex-direction:column;gap:2px;max-height:330px;overflow:auto}
+.jump button{border:0;background:transparent;text-align:left;padding:6px 8px;border-radius:8px;font-size:13px;display:flex;gap:8px;align-items:baseline}
+.jump button:hover{background:var(--cream)}
+.jump button.on{background:var(--orange-soft);font-weight:700}
+.jump .lv{font-size:10px;font-weight:700;color:var(--ink-soft);min-width:22px}
+.jump .grp{font-size:11px;font-weight:700;color:var(--ink-soft);padding:8px 8px 2px;text-transform:uppercase;letter-spacing:.05em}
+.why{font-size:13.5px}
+.why .tag{display:inline-block;font-size:11px;font-weight:700;background:var(--cream);border-radius:6px;padding:2px 6px;margin-bottom:6px}
+.why .ev{margin-top:8px;font-size:12.5px;color:var(--ink-soft);border-left:3px solid var(--orange);padding-left:8px}
+.why code,.code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;background:var(--cream);border-radius:4px;padding:0 3px}
+.reset{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px;font-size:13px;font-weight:600}
+.hint{font-size:12px;color:var(--ink-soft);margin-top:8px}
+.stackpills{display:flex;flex-wrap:wrap;gap:6px}
+.stackpills span{font-size:11.5px;font-weight:700;background:var(--cream);border-radius:999px;padding:3px 9px}
+
+/* ---------- phone ---------- */
+.phone{width:380px;max-width:100%;height:790px;max-height:calc(100vh - 40px);min-height:620px;background:#14181F;border-radius:44px;padding:12px;box-shadow:0 30px 60px -20px rgba(25,43,58,.5);position:sticky;top:20px}
+.screen{position:relative;height:100%;background:var(--cream);border-radius:34px;overflow:hidden;display:flex;flex-direction:column}
+.status{height:30px;flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:12px;font-weight:700}
+#app{flex:1;display:flex;flex-direction:column;min-height:0}
+.top{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:6px 16px 8px;gap:8px;min-height:48px}
+.top .back{border:0;background:transparent;font-size:14px;font-weight:700;padding:6px 4px}
+.top .ttl{font-weight:700;font-size:16px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.logo{font-weight:800;font-size:19px;letter-spacing:-.02em}
+.logo span{color:var(--orange)}
+.logo.big{font-size:24px}
+.iconbtn{position:relative;border:0;background:var(--card);border:1px solid var(--line);border-radius:999px;width:40px;height:40px;font-size:18px;display:grid;place-items:center;padding:0;flex:0 0 auto}
+.badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:var(--orange);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 4px}
+.body{flex:1;overflow-y:auto;padding:4px 16px 24px;display:flex;flex-direction:column;gap:14px}
+.body>*{flex-shrink:0}
+.tabs{flex:0 0 auto;display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-top:1px solid var(--line);padding:6px 6px 14px}
+.tabs button{position:relative;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:11.5px;font-weight:700;color:var(--ink-soft);padding:6px 0;border-radius:10px}
+.tabs .ti{font-size:19px;line-height:1.1}
+.tabs button[aria-current="page"]{color:var(--ink)}
+.tabs .dot{width:5px;height:5px;border-radius:50%;background:transparent}
+.tabs button[aria-current="page"] .dot{background:var(--orange)}
+.tabs .badge{top:0;right:calc(50% - 22px)}
+
+/* ---------- building blocks ---------- */
+.card{background:var(--card);border-radius:18px;padding:16px;border:1px solid var(--line)}
+.card.warm{background:var(--orange-soft);border-color:transparent}
+.card.sun{background:var(--sun-soft);border-color:transparent}
+.card.calm{background:var(--green-soft);border-color:transparent}
+.card.alert{background:var(--red-soft);border-color:transparent}
+.card.navy{background:var(--ink);color:#fff;border-color:transparent}
+.card.navy .muted{color:#C9D3DB}
+.eyebrow{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--orange-dark);margin-bottom:4px}
+.card.navy .eyebrow{color:#FFB38F}
+.hello{font-size:24px;font-weight:800;line-height:1.2;letter-spacing:-.01em}
+.h2{font-size:22px;font-weight:800;letter-spacing:-.01em}
+.h3{font-size:17px;font-weight:800}
+.muted{color:var(--ink-soft)}
+.small{font-size:13.5px}
+.tiny{font-size:12px}
+.center{text-align:center}
+.grow{flex:1;min-width:0}
+.err{color:var(--red);font-weight:700;font-size:13.5px;background:var(--red-soft);border-radius:10px;padding:8px 10px}
+.btn{display:block;width:100%;border:0;border-radius:999px;padding:13px 16px;font-weight:700;font-size:15px;text-align:center;background:var(--orange);color:#fff;text-decoration:none}
+.btn:hover{background:var(--orange-dark)}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
+.btn.soft{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.navyb{background:var(--ink)}
+.btn.rose{background:var(--red)}
+.btn.sm{padding:8px 12px;font-size:13px;width:auto}
+.btn.danger{color:var(--red)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.link{border:0;background:transparent;font-weight:700;text-decoration:underline;padding:4px 0;font-size:14px}
+.link.sm{font-size:13px}
+.link.danger{color:var(--red)}
+.link.c{align-self:center}
+.stack{display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:10px;align-items:center}
+.between{justify-content:space-between}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:7px 13px;font-size:13.5px;font-weight:600}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.pill{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--cream)}
+.pill.star{background:var(--sun-soft)}
+.pill.green{background:var(--green-soft);color:var(--green)}
+.pill.red{background:var(--red-soft);color:var(--red)}
+.pill.navyp{background:var(--ink);color:#fff}
+.sec{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-soft);margin:4px 2px -6px}
+.list{display:flex;flex-direction:column;background:var(--card);border-radius:18px;border:1px solid var(--line);overflow:hidden}
+.list>button,.list>.li{border:0;border-bottom:1px solid var(--line);background:transparent;text-align:left;padding:13px 16px;display:flex;gap:12px;align-items:center;width:100%}
+.list>:last-child{border-bottom:0}
+.list .t{font-weight:700}
+.list .d{font-size:13px;color:var(--ink-soft)}
+.go{margin-left:auto;color:var(--ink-soft);font-weight:700;font-size:18px}
+.ico{width:38px;height:38px;border-radius:12px;background:var(--cream);display:grid;place-items:center;flex:0 0 auto;font-size:18px}
+.tile{position:relative;width:64px;height:64px;border-radius:16px;display:grid;place-items:center;font-size:32px;flex:0 0 auto;background:var(--orange-soft)}
+.tile.lg{width:100%;height:120px;font-size:58px;border-radius:14px}
+.tile.sm{width:44px;height:44px;font-size:22px;border-radius:12px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label{font-weight:700;font-size:13.5px}
+.field input,.field textarea,.field select{border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;font:inherit;background:var(--card);color:var(--ink);width:100%}
+.field textarea{min-height:76px;resize:vertical}
+.pw{position:relative}
+.pw input{padding-right:62px}
+.pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:var(--cream);border-radius:8px;font-size:12px;font-weight:700;padding:6px 8px}
+.check{display:flex;gap:10px;align-items:center;font-weight:600;font-size:14px;background:var(--green-soft);border-radius:12px;padding:10px 12px}
+.check input{width:20px;height:20px;accent-color:var(--green)}
+.tip{background:var(--sun-soft);border:0}
+.toast{position:absolute;left:16px;right:16px;bottom:86px;background:var(--ink);color:#fff;border-radius:14px;padding:12px 14px;font-size:13.5px;font-weight:600;z-index:20;box-shadow:0 8px 20px rgba(25,43,58,.3)}
+.spin{width:34px;height:34px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--orange);animation:sp 1s linear infinite;margin:0 auto}
+@keyframes sp{to{transform:rotate(360deg)}}
+.bigemoji{font-size:44px;line-height:1.1}
+
+/* veg marks (Indian food labelling style) */
+.vmark{display:inline-grid;place-items:center;width:14px;height:14px;border:1.6px solid var(--green);border-radius:3px;flex:0 0 auto;vertical-align:-2px}
+.vmark i{width:6px;height:6px;border-radius:50%;background:var(--green)}
+.vmark.nv{border-color:var(--red)}
+.vmark.nv i{background:var(--red)}
+.vtag{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;letter-spacing:.03em}
+.vtag.veg{color:var(--green)}
+.vtag.nv{color:var(--red)}
+
+/* restaurants */
+.rcard{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px;text-align:left;width:100%}
+.rcard:hover{border-color:var(--orange)}
+.rcard .t{font-weight:800;font-size:16px}
+.rcard .d{font-size:13px;color:var(--ink-soft);margin:1px 0 5px}
+.rcard .cta{font-size:12.5px;font-weight:700;color:var(--orange-dark)}
+
+/* menu */
+.icard{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px}
+.icard .t{font-weight:800}
+.icard .d{font-size:12.5px;color:var(--ink-soft);margin:2px 0 8px}
+.icard .price{font-weight:800;font-size:15px}
+.addbtn{border:0;background:var(--orange);color:#fff;border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.addbtn.in{background:var(--ink)}
+.filters{display:flex;flex-direction:column;gap:10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fab{position:absolute;right:16px;bottom:84px;width:56px;height:56px;border-radius:50%;border:0;background:var(--ink);color:#fff;font-size:24px;box-shadow:0 8px 20px rgba(25,43,58,.35);z-index:4}
+.fab small{position:absolute;top:-8px;right:-6px;background:var(--orange);font-size:10px;font-weight:800;border-radius:999px;padding:2px 6px}
+
+/* cart */
+.stepper{display:inline-flex;align-items:center;border:1.5px solid var(--line);border-radius:999px;overflow:hidden}
+.stepper button{border:0;background:var(--card);width:32px;height:30px;font-weight:800;font-size:16px}
+.stepper button[disabled]{opacity:.35;cursor:not-allowed}
+.stepper span{min-width:26px;text-align:center;font-weight:800;font-size:14px}
+.totrow{display:flex;justify-content:space-between;align-items:baseline;padding:3px 0}
+.totrow.big b{font-size:20px}
+.confirm{background:var(--red-soft);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
+
+/* sheets (FlavorBot, payment) */
+.back-drop{position:absolute;inset:0;background:rgba(20,24,31,.35);z-index:8;border:0;width:100%;padding:0}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:86%;background:var(--card);border-radius:26px 26px 0 0;padding:10px 16px 18px;z-index:9;display:flex;flex-direction:column;gap:10px;box-shadow:0 -10px 30px rgba(20,24,31,.2);animation:up .35s ease-out}
+.sheet .grab{width:40px;height:5px;border-radius:3px;background:var(--line);align-self:center}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+.x{border:0;background:var(--cream);width:34px;height:34px;border-radius:50%;font-size:20px;line-height:1;padding:0}
+.msgs{display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:150px;padding:2px}
+.bubble{max-width:88%;padding:10px 13px;border-radius:16px;font-size:14px}
+.bubble.bot{background:var(--cream);border-bottom-left-radius:4px}
+.bubble.me{background:var(--ink);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+.bubble.e{background:var(--red-soft);color:var(--red);font-weight:600}
+.pick{display:flex;align-items:center;gap:8px;background:#fff;border-radius:12px;padding:7px 8px;margin-top:6px;border:1px solid var(--line)}
+.pick b{font-size:13.5px}
+.botform{display:flex;gap:8px}
+.botform input{flex:1;border:1.5px solid var(--line);border-radius:999px;padding:10px 14px;font:inherit;min-width:0}
+.opt{display:flex;align-items:center;gap:12px;border:1.5px solid var(--line);background:var(--card);border-radius:14px;padding:12px;text-align:left;width:100%;font-weight:700}
+.opt[aria-checked="true"]{border-color:var(--ink);background:var(--cream)}
+.opt .rd{width:18px;height:18px;border-radius:50%;border:2px solid var(--ink-soft);display:grid;place-items:center;flex:0 0 auto}
+.opt[aria-checked="true"] .rd::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--ink)}
+.gw{display:flex;justify-content:space-between;align-items:center;background:#0E2340;color:#fff;border-radius:14px;padding:12px 14px}
+.gw b{font-size:20px}
+.picgrid{display:flex;flex-wrap:wrap;gap:6px}
+.picgrid button{width:42px;height:42px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:20px;padding:0}
+.picgrid button[aria-pressed="true"]{border-color:var(--orange);background:var(--orange-soft);box-shadow:0 0 0 2px var(--orange)}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px}
+.row3 .btn{width:100%;padding:8px 4px;font-size:12.5px}
+
+@media (max-width:760px){
+  .stage{grid-template-columns:1fr;justify-items:center;padding:14px 10px}
+  .panel{order:2;width:100%;max-width:400px}
+  .phone{position:static;height:760px;max-height:calc(100svh - 24px)}
+}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}.spin{animation-duration:3s}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="panel" aria-label="Walkthrough controls">
+    <div>
+      <h1>FlavorFlow: <span>the walkthrough</span></h1>
+      <div class="sub">A clickable walkthrough of FlavorFlow, my Django food-ordering app. Restaurants, people and orders here are examples: nothing you type leaves this page and no money moves. <a href="https://ankithh.pythonanywhere.com/" target="_blank" rel="noopener">Open the live app ↗</a></div>
+    </div>
+    <div class="box">
+      <h2>Whose story</h2>
+      <div class="pseg" role="group" aria-label="Persona">
+        <button type="button" data-persona="customer" aria-pressed="true">Ankith<small>Customer</small></button>
+        <button type="button" data-persona="admin" aria-pressed="false">Admin<small>Runs the restaurants</small></button>
+      </div>
+    </div>
+    <div class="box">
+      <h2>Demo: what happens</h2>
+      <div class="lbl">When you sign in</div>
+      <div class="pseg" role="group" aria-label="Sign-in outcome">
+        <button type="button" data-signin="ok" aria-pressed="true">It works</button>
+        <button type="button" data-signin="wrong" aria-pressed="false">Wrong password</button>
+      </div>
+      <div class="lbl">When you pay</div>
+      <div class="pseg" role="group" aria-label="Payment outcome">
+        <button type="button" data-pay="ok" aria-pressed="true">Payment succeeds</button>
+        <button type="button" data-pay="fail" aria-pressed="false">Payment fails</button>
+      </div>
+      <div class="hint">Pick an outcome, then sign in or pay to see how the app handles it.</div>
+    </div>
+    <div class="box">
+      <h2>Jump to a screen</h2>
+      <div class="jump" id="jump"></div>
+      <div class="hint">L0: before sign-in · L1: first screen after sign-in · L2 and L3: one or two taps deeper.</div>
+    </div>
+    <div class="box why" id="why" aria-live="polite"></div>
+    <div class="box">
+      <h2>Built with</h2>
+      <div class="stackpills"><span>Python</span><span>Django</span><span>SQLite</span><span>Razorpay</span><span>Google Gemini</span><span>HTML/CSS</span><span>PythonAnywhere</span></div>
+    </div>
+    <button type="button" class="reset" id="reset">Start again from the welcome screen</button>
+  </aside>
+
+  <div class="phone">
+    <div class="screen" id="screen">
+      <div class="status" aria-hidden="true"><span>9:41</span><span>●●● 5G</span></div>
+      <div id="app"></div>
+    </div>
+  </div>
+</div>
+<noscript><p style="text-align:center;padding:20px">This walkthrough needs JavaScript turned on.</p></noscript>
+
+<script>
+"use strict";
+/* ============ sample data (examples only) ============ */
+const RESTAURANTS = [
+  {id:1, name:"Spice Route", cuisine:"North Indian", rating:4.5, pic:"🍛", bg:"#FFE3D3"},
+  {id:2, name:"Burger Barn", cuisine:"Burgers & Fries", rating:4.2, pic:"🍔", bg:"#FFF0C9"},
+  {id:3, name:"Dosa Darbar", cuisine:"South Indian", rating:4.7, pic:"🥘", bg:"#E4F3E9"},
+  {id:4, name:"Crispy Coop", cuisine:"Fried Chicken", rating:4.3, pic:"🍗", bg:"#FBE7E6"}
+];
+const ITEMS = [
+  {id:1, rid:1, name:"Paneer Butter Masala", desc:"Soft paneer in a rich, creamy tomato gravy", price:289, veg:true, pic:"🍛", tags:["filling"]},
+  {id:2, rid:1, name:"Dal Makhani", desc:"Black lentils slow-cooked overnight with butter", price:229, veg:true, pic:"🥣", tags:["filling"]},
+  {id:3, rid:1, name:"Butter Chicken", desc:"Tandoori chicken in a velvety makhani sauce", price:349, veg:false, pic:"🍗", tags:["filling"]},
+  {id:4, rid:1, name:"Chicken Biryani", desc:"Fiery Hyderabadi dum biryani with raita", price:319, veg:false, pic:"🍚", tags:["spicy","filling"]},
+  {id:5, rid:1, name:"Garlic Naan", desc:"Tandoor-baked naan brushed with garlic butter", price:69, veg:true, pic:"🫓", tags:["light"]},
+  {id:6, rid:1, name:"Gulab Jamun (2 pc)", desc:"Warm milk dumplings in rose-cardamom syrup", price:99, veg:true, pic:"🍡", tags:["sweet","light"]},
+  {id:7, rid:2, name:"Classic Veg Burger", desc:"Crispy veg patty, lettuce and tangy mayo", price:149, veg:true, pic:"🍔", tags:["light"]},
+  {id:8, rid:2, name:"Double Chicken Burger", desc:"Two grilled chicken patties with cheese", price:259, veg:false, pic:"🍔", tags:["filling"]},
+  {id:9, rid:2, name:"Peri Peri Fries", desc:"Crinkle fries tossed in hot peri peri spice", price:119, veg:true, pic:"🍟", tags:["spicy","light"]},
+  {id:10, rid:2, name:"Chocolate Shake", desc:"Thick shake blended with dark chocolate", price:159, veg:true, pic:"🥤", tags:["sweet","drink"]},
+  {id:11, rid:3, name:"Masala Dosa", desc:"Crisp dosa with potato masala, chutney and sambar", price:129, veg:true, pic:"🥞", tags:["filling"]},
+  {id:12, rid:3, name:"Mysore Masala Dosa", desc:"Dosa smeared with spicy red chutney", price:149, veg:true, pic:"🌶️", tags:["spicy","filling"]},
+  {id:13, rid:3, name:"Idli Vada Combo", desc:"Two idlis and a crisp medu vada", price:99, veg:true, pic:"🍘", tags:["light"]},
+  {id:14, rid:3, name:"Chicken Chettinad", desc:"Peppery Chettinad curry with parotta", price:299, veg:false, pic:"🍲", tags:["spicy","filling"]},
+  {id:15, rid:3, name:"Filter Coffee", desc:"Strong South Indian coffee with frothy milk", price:49, veg:true, pic:"☕", tags:["drink","light"]},
+  {id:16, rid:4, name:"6 pc Hot & Crispy Chicken", desc:"Six pieces of crunchy, spicy fried chicken", price:499, veg:false, pic:"🍗", tags:["spicy","filling"]},
+  {id:17, rid:4, name:"Chicken Popcorn", desc:"Bite-sized crispy chicken with a dip", price:179, veg:false, pic:"🍿", tags:["light"]},
+  {id:18, rid:4, name:"Veg Crunch Wrap", desc:"Crispy veg patty, salad and sauce in a wrap", price:169, veg:true, pic:"🌯", tags:["filling"]},
+  {id:19, rid:4, name:"Coleslaw", desc:"Creamy cabbage and carrot slaw", price:79, veg:true, pic:"🥗", tags:["light"]}
+];
+const PICS = ["🍕","🍜","🌮","🍣","🥗","🍰","🍛","🍔","🥘","🍗","🥟","🍩"];
+const USERS = {
+  ankith:{username:"ankith", email:"ankith@example.com", mobile:"9000000001", address:"12, 4th Cross, Indiranagar, Bengaluru"},
+  rahul:{username:"rahul", email:"rahul@example.com", mobile:"9000000002", address:"7, MG Road, Bengaluru"},
+  admin:{username:"admin", admin:true}
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+const daysAgo = n => { const d = new Date(); d.setDate(d.getDate()-n); d.setHours(13,20,0,0); return d.toISOString(); };
+
+/* ============ screens and their notes ============ */
+const JUMPS = [
+  ["Getting in"],
+  ["welcome","L0","Welcome"],
+  ["signup","L0","Create account"],
+  ["signin","L0","Sign in"],
+  ["Ordering"],
+  ["home","L1","Restaurants"],
+  ["menu","L2","Menu: search and filters"],
+  ["nomatch","L2","Menu: nothing matches"],
+  ["bot","L2","FlavorBot (AI dish assistant)"],
+  ["cart","L2","Cart"],
+  ["emptycart","L2","Cart: empty"],
+  ["Paying"],
+  ["checkout","L3","Checkout"],
+  ["pay","L3","Payment (Razorpay)"],
+  ["paid","L3","Order placed"],
+  ["payfail","L3","Payment failed"],
+  ["orders","L2","My orders"],
+  ["Restaurant admin"],
+  ["adminhome","L1","Admin dashboard"],
+  ["addrest","L2","Add restaurant"],
+  ["restlist","L2","Show restaurants"],
+  ["editrest","L3","Update restaurant info"],
+  ["editmenu","L3","Update menu"]
+];
+const WHY = {
+  welcome:["Appetite first, forms second","The landing page shows the food before it asks for anything. There are two clear ways in: Explore food (sign up) for new visitors and Sign in for people coming back.","<code>index()</code> renders the landing page at <code>/</code>."],
+  signup:["Only what delivery needs","Five fields: username, password, email, mobile and the delivery address that checkout uses later. The username \"admin\" is reserved, so nobody can sign up as the restaurant admin.","<code>signup()</code> hashes the password with <code>make_password()</code> and rejects a username that already exists."],
+  signin:["One door, two roles","Customers and the admin use the same form, and the server decides where each lands. A wrong username and a wrong password show the same message, so the form never reveals which accounts exist.","<code>signin()</code> uses <code>check_password()</code> and <code>session.cycle_key()</code> (against session fixation), then stores <code>user_role</code> = admin or customer in the session."],
+  home:["Restaurants, nothing else","After sign-in you land on what you came for: every restaurant with its cuisine and rating. Each customer page is locked to the person signed in, so editing the URL can't open someone else's cart.","<code>customer_home()</code> sits behind <code>@customer_required</code>, which checks the session's username against the one in the URL."],
+  menu:["Find a dish fast","Search by name or description, choose veg or non-veg, set a price range and sort by price. Dishes carry the familiar green and red veg marks.","<code>view_menu()</code>: <code>Q(name__icontains) | Q(description__icontains)</code>, then <code>price__gte</code> / <code>price__lte</code> and <code>order_by('price')</code>. Filters are GET parameters, so a filtered menu is a shareable link."],
+  nomatch:["A dead end with a way out","When the filters leave no dishes, the page says so plainly and offers one tap back to the full menu, instead of showing an empty grid.","The <code>{% empty %}</code> branch of the menu loop in <code>customer_menu.html</code>."],
+  bot:["Ask instead of scrolling","Type a craving or a budget (\"veg under ₹200\") and FlavorBot suggests up to three dishes from this menu, each with an Add button. In this walkthrough the replies are scripted; the live app asks Google Gemini.","<code>assistant.py</code> calls Gemini with a JSON schema and sends menu data only, no customer details. Dish ids are checked against the database, prices come from Django rather than the AI, and each session can ask 5 questions a minute."],
+  cart:["Change your mind cheaply","+ and − change the quantity (− stops at 1, and Remove takes a dish out). Totals update with every change, and Clear cart asks once before emptying everything.","<code>Cart</code> → <code>CartItem</code> has a unique (cart, item) constraint, so adding a dish twice raises its quantity instead of adding a duplicate row. Every change is a POST."],
+  emptycart:["Empty, not stuck","An empty cart points straight back to the restaurants.","The empty state in <code>cart.html</code>; <code>checkout()</code> also refuses an empty cart on the server."],
+  checkout:["Check, then pay","One screen shows the order summary, the delivery address from your profile and the exact amount, before you pay anything.","<code>checkout()</code> recalculates the total from current database prices using <code>Decimal</code>, creates a Razorpay order in paise, and saves an <code>Order</code> with <code>OrderItem</code> snapshots inside <code>transaction.atomic()</code>."],
+  pay:["A payment screen people already trust","Razorpay's checkout handles UPI, cards and netbanking, so FlavorFlow never touches card details. Use the panel to see what happens when a payment succeeds or fails.","Razorpay Checkout in <code>checkout.html</code> posts the order id, payment id and signature to <code>verify_payment()</code>."],
+  paid:["Proof it worked","The confirmation shows the order number, what was paid and where it's going, with a direct link to My orders.","<code>verify_payment()</code>: <code>verify_payment_signature()</code>, then <code>select_for_update()</code> locks the order, marks it Paid and Placed, and removes only the paid quantities from the cart."],
+  payfail:["Fail safe, not silent","If the payment signature doesn't check out, no order is placed and the cart stays as it was, so trying again takes one tap.","A <code>SignatureVerificationError</code> sets <code>payment_status = 'Failed'</code>. Failed and pending orders never appear in My orders."],
+  orders:["Only what was paid","Your paid orders, newest first, each with its items, quantities, the price paid at the time and the delivery address.","<code>orders()</code> filters <code>payment_status='Paid'</code> with <code>prefetch_related('order_items')</code>. <code>OrderItem</code> stores the name and price at purchase, so later menu edits don't rewrite history."],
+  adminhome:["A small control centre","The admin has two jobs: add a restaurant, or manage the ones already listed.","<code>admin_home()</code> sits behind <code>@admin_required</code>, which checks <code>user_role == 'admin'</code> in the session."],
+  addrest:["List a restaurant in one form","Name, cuisine, rating and a picture. A restaurant whose name is already listed is refused.","<code>add_restaurant()</code> runs a duplicate-name check, then <code>Restaurant.objects.create(...)</code>."],
+  restlist:["Manage every listing","Each restaurant card has three actions: update info, update menu and delete. Delete asks first, because it removes the menu too.","<code>delete_restaurant()</code> only accepts POST, and <code>on_delete=CASCADE</code> removes the restaurant's items with it."],
+  editrest:["Fix a detail","The same form as Add, already filled in, so fixing a typo or changing a rating is quick.","<code>open_update_restaurant()</code> and <code>update_restaurant()</code> look the restaurant up with <code>get_object_or_404</code>."],
+  editmenu:["Grow the menu","Existing dishes on top and a form for a new one below: name, price, description, picture, and a vegetarian tick that drives the customer-side veg filter.","<code>update_menu()</code> runs a per-restaurant duplicate check, then <code>Item.objects.create(..., vegeterian=...)</code>."]
+};
+
+/* ============ state ============ */
+let S;
+const blankF = () => ({q:"", type:"", min:"", max:"", sort:""});
+function fresh(keep){
+  return {
+    screen:"welcome", persona:"customer",
+    signinOutcome: keep ? keep.signinOutcome : "ok",
+    payOutcome: keep ? keep.payOutcome : "ok",
+    user:null, users:clone(USERS), restaurants:clone(RESTAURANTS), items:clone(ITEMS),
+    nextR:5, nextI:100, nextOrder:1042,
+    cart:[],
+    orders:[{id:1041, user:"ankith", date:daysAgo(2), status:"Placed", payment:"Paid", address:USERS.ankith.address,
+      lines:[{name:"Masala Dosa", qty:2, price:129},{name:"Filter Coffee", qty:2, price:49}], total:356}],
+    rid:1, f:blankF(), more:false,
+    bot:false, botRid:null, botMsgs:[], botTimes:[], botBusy:false,
+    form:{}, err:"", prefill:"", toast:"", showPw:false,
+    editId:null, confirmDel:null, confirmClear:false,
+    lastOrder:null, payStep:"choose", method:"upi", cartFrom:"home"
+  };
+}
+S = fresh();
+
+/* ============ helpers ============ */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rupee = n => "₹" + Number(n).toLocaleString("en-IN", {maximumFractionDigits:2});
+const rest = id => S.restaurants.find(r => r.id === +id);
+const item = id => S.items.find(i => i.id === +id);
+const itemsOf = rid => S.items.filter(i => i.rid === +rid);
+const me = () => S.users[S.user] || {};
+const cartLines = () => S.cart.map(c => ({...c, it:item(c.iid)})).filter(c => c.it);
+const cartQty = () => cartLines().reduce((a,c) => a + c.qty, 0);
+const cartTotal = () => cartLines().reduce((a,c) => a + c.qty * c.it.price, 0);
+const qtyOf = iid => (S.cart.find(c => c.iid === iid) || {}).qty || 0;
+const fmtDate = iso => new Date(iso).toLocaleString("en-IN", {day:"2-digit", month:"short", year:"numeric", hour:"numeric", minute:"2-digit"});
+const vtag = veg => `<span class="vtag ${veg ? "veg" : "nv"}"><span class="vmark ${veg ? "" : "nv"}"><i></i></span>${veg ? "VEG" : "NON-VEG"}</span>`;
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : (/(sh|ch|s)$/.test(w) ? "es" : "s")}`;
+let toastTimer;
+function toast(msg){
+  S.toast = msg; clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { S.toast = ""; const t = $(".toast"); if (t) t.remove(); }, 2800);
+}
+function addToCart(iid){
+  const line = S.cart.find(c => c.iid === iid);
+  if (line) line.qty++; else S.cart.push({iid, qty:1});
+  toast(`Added ${item(iid).name} · ${plural(cartQty(), "item")} in your cart`);
+}
+
+/* ============ navigation ============ */
+const PARENT = {signup:"welcome", signin:"welcome", menu:"home", checkout:"cart", orders:"home", payfail:"cart",
+  addrest:"adminhome", restlist:"adminhome", editrest:"restlist", editmenu:"restlist"};
+function go(screen){
+  if (screen === "cart" && !["cart","checkout","pay","payfail"].includes(S.screen)) S.cartFrom = ["menu","orders"].includes(S.screen) ? S.screen : "home";
+  if (screen !== S.screen) { S.err = ""; S.confirmDel = null; S.confirmClear = false; }
+  if (screen !== "menu") S.bot = false;
+  S.screen = screen;
+  render(true);
+}
+function back(){ go(S.screen === "cart" ? S.cartFrom : (PARENT[S.screen] || "home")); }
+
+function seedCart(){
+  const its = itemsOf(S.rid).length ? itemsOf(S.rid) : S.items;
+  if (!its.length) return;
+  S.cart = [{iid:its[0].id, qty:2}];
+  if (its[1]) S.cart.push({iid:its[1].id, qty:1});
+}
+function openBot(){
+  S.bot = true;
+  if (S.botRid !== S.rid) {
+    S.botRid = S.rid;
+    S.botMsgs = [{who:"bot", text:`Hi ${S.user}! Tell me your budget or craving and I'll suggest a dish.`}];
+  }
+}
+function jump(id){
+  S.bot = false; S.err = ""; S.confirmDel = null; S.confirmClear = false;
+  const adminScreens = ["adminhome","addrest","restlist","editrest","editmenu"];
+  const public_ = ["welcome","signup","signin"];
+  if (adminScreens.includes(id)) { S.persona = "admin"; S.user = "admin"; }
+  else if (!public_.includes(id)) { S.persona = "customer"; if (!S.user || S.user === "admin") S.user = "ankith"; }
+  else { S.user = null; if (id !== "signin") S.persona = "customer"; S.prefill = S.persona === "admin" ? "admin" : ""; }
+
+  if (["menu","nomatch","bot","cart","checkout","pay","paid","payfail"].includes(id) && !rest(S.rid)) S.rid = S.restaurants[0] && S.restaurants[0].id;
+  if (["menu","nomatch","bot"].includes(id)) {
+    if (!S.rid) { go("home"); return; }
+    S.f = blankF(); S.more = false;
+  }
+  if (id === "nomatch") S.f.q = "pizza";
+  if (["cart","checkout","pay","payfail"].includes(id) && !cartLines().length) seedCart();
+  if (id === "emptycart") S.cart = [];
+  if (id === "pay") { S.payStep = "choose"; }
+  if (id === "paid" && !S.lastOrder) S.lastOrder = S.orders.find(o => o.user === S.user) || null;
+  if (["editrest","editmenu"].includes(id)) {
+    if (!rest(S.editId)) S.editId = S.restaurants[0] && S.restaurants[0].id;
+    if (!S.editId) { go("restlist"); return; }
+    if (id === "editrest") S.form.rest = {...rest(S.editId)};
+    else S.form.item = {pic:"🍕"};
+  }
+  if (id === "addrest") S.form.rest = {pic:"🍕"};
+  const target = {nomatch:"menu", bot:"menu", emptycart:"cart"}[id] || id;
+  if (id === "bot") { S.screen = "menu"; openBot(); render(true); return; }
+  go(target);
+}
+
+/* ============ shared pieces ============ */
+const cartBtn = () => { const n = cartQty(); return `<button type="button" class="iconbtn" data-go="cart" aria-label="Cart, ${plural(n,"item")}">🛒${n ? `<span class="badge">${n}</span>` : ""}</button>`; };
+function custTop(title){
+  if (!title) return `<div class="top"><div class="logo">Flavor<span>Flow.</span></div><div class="row" style="gap:8px"><span class="tiny muted">Hi, ${esc(S.user)}</span><button type="button" class="link sm" data-act="logout">Log out</button></div></div>`;
+  return `<div class="top"><button type="button" class="back" data-act="back">‹ Back</button><div class="ttl">${esc(title)}</div>${cartBtn()}</div>`;
+}
+function adminTop(title){
+  if (!title) return `<div class="top"><div class="logo">Flavor<span>Flow.</span> <span class="pill navyp" style="vertical-align:3px">Admin</span></div><button type="button" class="link sm" data-act="logout">Log out</button></div>`;
+  return `<div class="top"><button type="button" class="back" data-act="back">‹ Back</button><div class="ttl">${esc(title)}</div><span class="pill navyp">Admin</span></div>`;
+}
+function plainTop(title){ return `<div class="top"><button type="button" class="back" data-act="back">‹ Back</button><div class="ttl">${esc(title)}</div></div>`; }
+function tabs(active){
+  const n = cartQty();
+  const t = (id, ico, label, extra) => `<button type="button" data-go="${id}" ${active === id ? 'aria-current="page"' : ""}><span class="ti" aria-hidden="true">${ico}</span>${label}${extra || ""}<span class="dot"></span></button>`;
+  return `<nav class="tabs" aria-label="Main">${t("home","🏠","Restaurants")}${t("cart","🛒","Cart", n ? `<span class="badge">${n}</span>` : "")}${t("orders","🧾","Orders")}</nav>`;
+}
+const errBox = () => S.err ? `<div class="err" role="alert">${esc(S.err)}</div>` : "";
+const val = (form, k) => esc((S.form[form] || {})[k] ?? "");
+
+/* ============ views ============ */
+const V = {};
+
+V.welcome = () => ({body:`
+  <div class="logo big" style="margin-top:6px">Flavor<span>Flow.</span></div>
+  <div class="card warm">
+    <span class="eyebrow">GOOD FOOD. GOOD MOOD.</span>
+    <h1 class="hello">Delicious food, delivered with love.</h1>
+    <p class="small muted" style="margin:6px 0 4px">Discover amazing restaurants and get your favourite meals delivered right to your doorstep.</p>
+    <div style="font-size:44px;letter-spacing:6px;text-align:center" aria-hidden="true">🍔🍕🍜</div>
+  </div>
+  <button type="button" class="btn" data-go="signup">Explore food →</button>
+  <button type="button" class="btn ghost" data-act="toSignin">Sign in</button>
+  <div class="sec">Why FlavorFlow?</div>
+  <div class="list">
+    <div class="li"><span class="ico">🍔</span><span><span class="t">Delicious choices</span><br><span class="d">A variety of restaurants and meals</span></span></div>
+    <div class="li"><span class="ico">⚡</span><span><span class="t">Easy experience</span><br><span class="d">Find, add, pay: done in a few taps</span></span></div>
+    <div class="li"><span class="ico">❤️</span><span><span class="t">Made with love</span><br><span class="d">Your favourite food moments, closer to you</span></span></div>
+  </div>
+  <button type="button" class="link sm c" data-act="asAdmin">Run a restaurant? Admin sign-in</button>`});
+
+V.signup = () => ({top:plainTop("Create account"), body:`
+  <div><span class="eyebrow">START YOUR FOOD JOURNEY</span><h2 class="h2">Create account</h2>
+  <p class="small muted" style="margin:4px 0 0">Fill in your details to get started with FlavorFlow.</p></div>
+  <form class="stack" data-form="signup" novalidate>
+    <div class="field"><label for="su-u">Username</label><input id="su-u" name="username" maxlength="20" autocomplete="username" value="${val("signup","username")}"></div>
+    <div class="field"><label for="su-p">Password</label><div class="pw"><input id="su-p" name="password" type="${S.showPw ? "text" : "password"}" autocomplete="new-password" value="${val("signup","password")}"><button type="button" data-act="togglePw" aria-label="${S.showPw ? "Hide" : "Show"} password">${S.showPw ? "Hide" : "Show"}</button></div></div>
+    <div class="field"><label for="su-e">Email address</label><input id="su-e" name="email" type="email" autocomplete="email" value="${val("signup","email")}"></div>
+    <div class="field"><label for="su-m">Mobile number</label><input id="su-m" name="mobile" inputmode="numeric" maxlength="10" autocomplete="tel-national" placeholder="10 digits" value="${val("signup","mobile")}"></div>
+    <div class="field"><label for="su-a">Delivery address</label><textarea id="su-a" name="address" maxlength="100" autocomplete="street-address">${val("signup","address")}</textarea></div>
+    ${errBox()}
+    <button type="submit" class="btn">Create account →</button>
+  </form>
+  <p class="small center" style="margin:0">Already have an account? <button type="button" class="link sm" data-act="toSignin">Sign in</button></p>`});
+
+V.signin = () => ({top:plainTop("Sign in"), body:`
+  <div><span class="eyebrow">${S.persona === "admin" ? "ADMIN ACCESS" : "WELCOME BACK"}</span><h2 class="h2">Sign in</h2>
+  <p class="small muted" style="margin:4px 0 0">Good to see you again.</p></div>
+  <form class="stack" data-form="signin" novalidate>
+    <div class="field"><label for="si-u">Username</label><input id="si-u" name="username" autocomplete="username" value="${esc(S.prefill)}"></div>
+    <div class="field"><label for="si-p">Password</label><div class="pw"><input id="si-p" name="password" type="${S.showPw ? "text" : "password"}" autocomplete="current-password"><button type="button" data-act="togglePw" aria-label="${S.showPw ? "Hide" : "Show"} password">${S.showPw ? "Hide" : "Show"}</button></div></div>
+    ${errBox()}
+    <button type="submit" class="btn">Sign in →</button>
+  </form>
+  <div class="card tip small">Demo: any password works. Use <b>ankith</b> for the customer story or <b>admin</b> for the restaurant admin. To see a failed sign-in, choose "Wrong password" in the panel.</div>
+  <p class="small center" style="margin:0">New here? <button type="button" class="link sm" data-go="signup">Create an account</button></p>`});
+
+V.home = () => {
+  const rs = S.restaurants;
+  return {top:custTop(), tabs:"home", body:`
+  <div class="card navy">
+    <span class="eyebrow">FLAVORFLOW · TASTE IN MOTION</span>
+    <div class="hello">Good food.<br>Great moments.</div>
+    <p class="small muted" style="margin:6px 0 0">Discover restaurants, explore their menus and find something delicious for your next meal.</p>
+  </div>
+  <div class="row between"><div class="h3">Explore restaurants</div><span class="pill">${plural(rs.length,"restaurant")}</span></div>
+  ${rs.length ? rs.map(r => `
+    <button type="button" class="rcard" data-act="openMenu" data-id="${r.id}">
+      <span class="tile" style="background:${r.bg}" aria-hidden="true">${r.pic}</span>
+      <span class="grow"><span class="t">${esc(r.name)}</span><span class="d" style="display:block">${esc(r.cuisine)}</span>
+      <span class="pill star">★ ${r.rating}/5</span> <span class="cta">Explore menu →</span></span>
+    </button>`).join("") : `
+    <div class="card center"><span class="eyebrow">COMING SOON</span><b>Something delicious is on its way.</b><p class="small muted" style="margin:4px 0 0">There are no restaurants available right now. Please check back soon.</p></div>`}`};
+};
+
+function filtered(){
+  let its = itemsOf(S.rid);
+  const q = S.f.q.trim().toLowerCase();
+  if (q) its = its.filter(i => i.name.toLowerCase().includes(q) || i.desc.toLowerCase().includes(q));
+  if (S.f.type === "veg") its = its.filter(i => i.veg);
+  if (S.f.type === "nonveg") its = its.filter(i => !i.veg);
+  const mn = parseFloat(S.f.min), mx = parseFloat(S.f.max);
+  if (!isNaN(mn)) its = its.filter(i => i.price >= mn);
+  if (!isNaN(mx)) its = its.filter(i => i.price <= mx);
+  its = [...its];
+  if (S.f.sort === "low") its.sort((a,b) => a.price - b.price);
+  else if (S.f.sort === "high") its.sort((a,b) => b.price - a.price);
+  else its.sort((a,b) => a.name.localeCompare(b.name));
+  return its;
+}
+const anyFilter = () => S.f.q || S.f.type || S.f.min || S.f.max || S.f.sort;
+function menuList(){
+  const its = filtered();
+  const head = `<div class="row between"><span class="small muted" aria-live="polite">Showing ${plural(its.length,"food item")}</span>${anyFilter() ? `<button type="button" class="link sm" data-act="clearF">Clear filters</button>` : ""}</div>`;
+  if (!its.length) return head + `
+    <div class="card center stack" style="align-items:center">
+      <div class="bigemoji" aria-hidden="true">🍽️</div><b>No food items found!</b>
+      <p class="small muted" style="margin:0">${itemsOf(S.rid).length ? "We couldn't find any dishes matching your search or filters." : "This restaurant hasn't added any dishes yet."}</p>
+      ${itemsOf(S.rid).length ? `<button type="button" class="btn soft sm" data-act="clearF">View all food items</button>` : ""}
+    </div>`;
+  return head + `<div class="stack">${its.map(i => { const q = qtyOf(i.id); return `
+    <div class="icard">
+      <span class="tile" aria-hidden="true">${i.pic}</span>
+      <div class="grow">
+        ${vtag(i.veg)}
+        <div class="t">${esc(i.name)}</div>
+        <div class="d">${esc(i.desc)}</div>
+        <div class="row between"><span class="price">${rupee(i.price)}</span>
+        <button type="button" class="addbtn${q ? " in" : ""}" data-act="add" data-id="${i.id}" aria-label="Add ${esc(i.name)} to cart">${q ? `+ Add (${q} in cart)` : "+ Add to cart"}</button></div>
+      </div>
+    </div>`; }).join("")}</div>`;
+}
+V.menu = () => {
+  const r = rest(S.rid);
+  if (!r) return V.home();
+  const typeChip = (v, l) => `<button type="button" class="chip" data-act="ftype" data-v="${v}" aria-pressed="${S.f.type === v}">${l}</button>`;
+  return {top:custTop(r.name), tabs:"home", body:`
+  <div class="card warm row"><span class="tile sm" style="background:#fff" aria-hidden="true">${r.pic}</span>
+    <div class="grow"><span class="eyebrow" style="margin:0">EXPLORE OUR MENU</span><div class="h3">${esc(r.name)} menu</div><div class="tiny muted">${esc(r.cuisine)} · ★ ${r.rating}/5 · ${plural(itemsOf(r.id).length,"item")}</div></div></div>
+  <div class="filters" role="search" aria-label="Search and filter dishes">
+    <div class="field"><label for="fq">Search food</label><input id="fq" type="search" data-f="q" placeholder="Search for a dish..." value="${esc(S.f.q)}" autocomplete="off"></div>
+    <div class="chips" role="group" aria-label="Food type">${typeChip("","All")}${typeChip("veg","Vegetarian")}${typeChip("nonveg","Non-vegetarian")}</div>
+    <button type="button" class="link sm" style="align-self:flex-start" data-act="more" aria-expanded="${S.more}">${S.more ? "Hide price and sort" : "More filters: price and sort"}</button>
+    ${S.more ? `
+    <div class="two">
+      <div class="field"><label for="fmin">Min price (₹)</label><input id="fmin" type="number" min="0" inputmode="decimal" data-f="min" value="${esc(S.f.min)}" placeholder="0"></div>
+      <div class="field"><label for="fmax">Max price (₹)</label><input id="fmax" type="number" min="0" inputmode="decimal" data-f="max" value="${esc(S.f.max)}" placeholder="Any"></div>
+    </div>
+    <div class="field"><label for="fsort">Sort by</label><select id="fsort" data-f="sort">
+      <option value="" ${S.f.sort === "" ? "selected" : ""}>Default (A to Z)</option>
+      <option value="low" ${S.f.sort === "low" ? "selected" : ""}>Price: low to high</option>
+      <option value="high" ${S.f.sort === "high" ? "selected" : ""}>Price: high to low</option></select></div>` : ""}
+  </div>
+  <div id="menulist" class="stack">${menuList()}</div>
+  <div style="height:56px"></div>`,
+  overlay: (S.bot ? botSheet() : `<button type="button" class="fab" data-act="botOpen" aria-label="Ask FlavorBot, the dish assistant">💬<small>AI</small></button>`)};
+};
+
+function botSheet(){
+  const msgs = S.botMsgs.map(m => {
+    if (m.who === "me") return `<div class="bubble me">${esc(m.text)}</div>`;
+    const picks = (m.items || []).map(id => item(id)).filter(Boolean).map(i => `
+      <div class="pick"><span aria-hidden="true">${i.pic}</span><span class="grow"><b>${esc(i.name)}</b><br><span class="tiny muted">${rupee(i.price)} · ${i.veg ? "Veg" : "Non-veg"}</span></span>
+      <button type="button" class="addbtn" data-act="add" data-id="${i.id}" aria-label="Add ${esc(i.name)} to cart">+ Add</button></div>`).join("");
+    return `<div class="bubble bot${m.err ? " e" : ""}">${esc(m.text)}${picks}</div>`;
+  }).join("") + (S.botBusy ? `<div class="bubble bot muted">FlavorBot is thinking…</div>` : "");
+  const sugg = S.botMsgs.length <= 1 ? `<div class="chips">${["Veg under ₹200","Something spicy","A sweet treat","What's the weather?"].map(q => `<button type="button" class="chip" data-act="botAsk" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>` : "";
+  return `<button type="button" class="back-drop" data-act="botClose" aria-label="Close FlavorBot" tabindex="-1"></button>
+  <section class="sheet" role="dialog" aria-modal="true" aria-label="FlavorBot dish assistant">
+    <div class="grab"></div>
+    <div class="row between"><div><b>FlavorBot 💬</b><div class="tiny muted">AI can make mistakes. Check before ordering.</div></div><button type="button" class="x" data-act="botClose" aria-label="Close">×</button></div>
+    <div class="msgs" id="msgs" aria-live="polite">${msgs}</div>
+    ${sugg}
+    <form class="botform" data-form="bot"><input name="q" maxlength="200" autocomplete="off" aria-label="Your question" placeholder="e.g. spicy under ₹300"><button type="submit" class="btn sm navyb">Send</button></form>
+  </section>`;
+}
+function botReply(q){
+  const t = q.toLowerCase();
+  const r = rest(S.rid), its = itemsOf(S.rid);
+  const nonveg = /non[\s-]?veg|chicken|meat|egg/.test(t);
+  const veg = !nonveg && /\bveg|vegetarian|paneer/.test(t);
+  const m = t.match(/(?:under|below|less than|within|upto|up to|max|budget|₹|rs\.?)\s*₹?\s*(\d{2,5})/) || t.match(/\b(\d{2,5})\b/);
+  const budget = m ? +m[1] : null;
+  const wants = [];
+  if (/spic|hot\b|chill|peri|fiery/.test(t)) wants.push("spicy");
+  if (/sweet|dessert|treat/.test(t)) wants.push("sweet");
+  if (/drink|shake|coffee|thirst/.test(t)) wants.push("drink");
+  if (/light|snack|small|quick/.test(t)) wants.push("light");
+  if (/filling|hungry|heavy|meal|starving/.test(t)) wants.push("filling");
+  const cheap = /cheap|budget|low|affordable/.test(t);
+  const named = its.filter(i => i.name.toLowerCase().split(/[\s()&]+/).some(w => w.length > 3 && t.includes(w)));
+  const foodish = /\b(eat|food|dish(es)?|suggest\w*|recommend\w*|crav\w*|want|order|try|best|popular|something|menu|hungry|lunch|dinner|breakfast)\b/.test(t);
+  if (!budget && !wants.length && !veg && !nonveg && !cheap && !named.length && !foodish)
+    return {text:"I can only help you choose dishes from this menu. Try a craving or a budget, like \"veg under ₹200\".", items:[]};
+  let pool = its.filter(i => (!veg || i.veg) && (!nonveg || !i.veg) && (!budget || i.price <= budget));
+  const score = i => wants.filter(w => i.tags.includes(w)).length * 2 + (named.includes(i) ? 3 : 0);
+  let missed = false;
+  if (wants.length || named.length) { const hit = pool.filter(i => score(i) > 0); if (hit.length) pool = hit; else missed = true; }
+  if (missed && !veg && !nonveg && !budget && !cheap)
+    return {text:`I couldn't find anything like that on ${r.name}'s menu. Try a different craving or a budget.`, items:[]};
+  pool.sort((a,b) => (score(b) - score(a)) || (cheap || budget ? a.price - b.price : b.price - a.price));
+  const pick = pool.slice(0, 3);
+  if (!pick.length) return {text:`Nothing on ${r.name}'s menu fits that${budget ? ` under ₹${budget}` : ""}. Try a bigger budget or a different craving.`, items:[]};
+  const what = [veg ? "veg" : nonveg ? "non-veg" : "", wants.includes("spicy") && !missed ? "spicy" : "", wants.includes("sweet") && !missed ? "sweet" : ""].filter(Boolean).join(", ");
+  const lead = missed ? "Nothing quite like that here, but these fit the rest of your request. " : "";
+  return {text:`${lead}${pick.length === 1 ? "Here's one" : `Here are ${pick.length}`} ${what ? what + " " : ""}pick${pick.length === 1 ? "" : "s"}${budget ? ` under ₹${budget}` : ""} from ${r.name}.`, items:pick.map(i => i.id)};
+}
+function askBot(q){
+  q = q.trim();
+  if (S.botBusy) return;
+  if (!q) { S.botMsgs.push({who:"bot", err:true, text:"Type what you feel like eating."}); render(); return; }
+  const now = Date.now();
+  S.botTimes = S.botTimes.filter(x => now - x < 60000);
+  S.botMsgs.push({who:"me", text:q});
+  if (S.botTimes.length >= 5) { S.botMsgs.push({who:"bot", err:true, text:"Too many questions. Please wait a minute."}); render(); return; }
+  S.botTimes.push(now);
+  S.botBusy = true; render();
+  setTimeout(() => { S.botBusy = false; S.botMsgs.push({who:"bot", ...botReply(q)}); if (S.screen === "menu" && S.bot) render(); }, 750);
+}
+
+V.cart = () => {
+  const lines = cartLines();
+  if (!lines.length) return {top:custTop("My cart"), tabs:"cart", body:`
+    <div class="card center stack" style="align-items:center;margin-top:20px">
+      <div class="bigemoji" aria-hidden="true">🛒</div><div class="h3">Your cart is empty</div>
+      <p class="small muted" style="margin:0">You haven't added any food items yet. Explore the restaurants and find something delicious!</p>
+      <button type="button" class="btn" data-go="home">Browse restaurants</button>
+    </div>`};
+  return {top:custTop("My cart"), tabs:"cart", body:`
+  <div><span class="eyebrow">YOUR SELECTION</span><div class="h3">My shopping cart</div><div class="small muted">You have ${plural(cartQty(),"item")} in your cart.</div></div>
+  <div class="list">${lines.map(c => `
+    <div class="li" style="align-items:flex-start">
+      <span class="tile sm" aria-hidden="true">${c.it.pic}</span>
+      <div class="grow">
+        <div class="t">${esc(c.it.name)}</div>
+        <div class="d">${esc((rest(c.it.rid) || {}).name)} · ${rupee(c.it.price)} each</div>
+        <div class="row between" style="margin-top:8px">
+          <div class="stepper" role="group" aria-label="Quantity of ${esc(c.it.name)}">
+            <button type="button" data-act="dec" data-id="${c.iid}" aria-label="One less" ${c.qty <= 1 ? "disabled" : ""}>−</button>
+            <span>${c.qty}</span>
+            <button type="button" data-act="inc" data-id="${c.iid}" aria-label="One more">+</button>
+          </div>
+          <b>${rupee(c.qty * c.it.price)}</b>
+        </div>
+        <button type="button" class="link sm danger" data-act="remove" data-id="${c.iid}">Remove</button>
+      </div>
+    </div>`).join("")}</div>
+  <div class="card">
+    <div class="totrow small"><span class="muted">Total quantity</span><b>${cartQty()}</b></div>
+    <div class="totrow big"><span>Grand total</span><b>${rupee(cartTotal())}</b></div>
+  </div>
+  <button type="button" class="btn" data-go="checkout">Proceed to checkout</button>
+  ${S.confirmClear ? `<div class="confirm" role="alert"><span class="small">Remove all ${plural(cartQty(),"item")} from your cart?</span>
+    <div class="row"><button type="button" class="btn rose sm" data-act="clearYes">Clear cart</button><button type="button" class="btn soft sm" data-act="clearNo">Keep them</button></div></div>`
+  : `<button type="button" class="btn soft" data-act="clearAsk">Clear cart</button>`}`};
+};
+
+function checkoutBody(){
+  const lines = cartLines(), u = me();
+  if (!lines.length) return `
+    <div class="card alert stack"><b>Unable to proceed</b><span class="small">Your cart is empty!</span>
+    <button type="button" class="btn soft" data-go="cart">Return to cart</button></div>`;
+  return `
+  <div><span class="eyebrow">ALMOST THERE</span><div class="h2">Complete your order</div><div class="small muted">Review your order details and make a secure payment.</div></div>
+  <div class="sec">Order summary</div>
+  <div class="list">${lines.map(c => `<div class="li"><span class="tile sm" aria-hidden="true">${c.it.pic}</span><span class="grow"><span class="t">${esc(c.it.name)}</span><br><span class="d">${esc((rest(c.it.rid) || {}).name)} · Qty ${c.qty}</span></span><b>${rupee(c.qty * c.it.price)}</b></div>`).join("")}
+    <div class="li"><span class="grow t">Grand total</span><b style="font-size:18px">${rupee(cartTotal())}</b></div></div>
+  <div class="sec">Delivery address</div>
+  <div class="card row" style="align-items:flex-start"><span class="ico" aria-hidden="true">📍</span><div><b>${esc(u.username)}</b><div class="small">${esc(u.address)}</div><div class="tiny muted">${esc(u.mobile)}</div></div></div>
+  <div class="sec">Payment</div>
+  <div class="card row between"><span><b>Razorpay</b><br><span class="tiny muted">UPI, cards, netbanking</span></span><b>${rupee(cartTotal())}</b></div>
+  <button type="button" class="btn" data-act="startPay">Pay ${rupee(cartTotal())} securely</button>
+  <div class="tiny muted center">🔒 The server re-checks every price before you pay.</div>`;
+}
+V.checkout = () => ({top:custTop("Checkout"), body:checkoutBody()});
+
+V.pay = () => {
+  if (!cartLines().length) return V.checkout();
+  const total = rupee(cartTotal());
+  const opt = (v, ico, l, d) => `<button type="button" class="opt" role="radio" aria-checked="${S.method === v}" data-act="method" data-v="${v}"><span class="rd"></span><span aria-hidden="true">${ico}</span><span class="grow">${l}<br><span class="tiny muted" style="font-weight:400">${d}</span></span></button>`;
+  const sheet = S.payStep === "verify" ? `
+    <div class="stack center" style="padding:24px 0 30px"><div class="spin" aria-hidden="true"></div><b>Verifying your payment…</b>
+    <span class="small muted">FlavorFlow checks Razorpay's signature before the order counts as paid.</span></div>` : `
+    <div class="gw"><span><span class="tiny" style="opacity:.8">Razorpay · test mode (simulated)</span><br><b style="font-size:15px">FlavorFlow</b></span><b>${total}</b></div>
+    <div class="stack" role="radiogroup" aria-label="Payment method">
+      ${opt("upi","📱","UPI","Pay with any UPI app")}${opt("card","💳","Card","Debit or credit card")}${opt("nb","🏦","Netbanking","All major banks")}
+    </div>
+    <div class="tiny muted">Walkthrough only: no payment details are asked for and no money moves. The outcome follows the "When you pay" setting in the panel.</div>
+    <button type="button" class="btn navyb" data-act="pay">Pay ${total}</button>
+    <button type="button" class="link sm c" data-act="payCancel">Cancel payment</button>`;
+  return {top:custTop("Checkout"), body:checkoutBody(), overlay:`<div class="back-drop" aria-hidden="true"></div>
+    <section class="sheet" role="dialog" aria-modal="true" aria-label="Payment"><div class="grab"></div>${sheet}</section>`};
+};
+
+function orderLines(o){
+  return o.lines.map(l => `<div class="totrow small"><span>${esc(l.name)} <span class="muted">· Qty ${l.qty} × ${rupee(l.price)}</span></span><b>${rupee(l.qty * l.price)}</b></div>`).join("");
+}
+V.paid = () => {
+  const o = S.lastOrder;
+  if (!o) return V.orders();
+  return {top:custTop(), tabs:"orders", body:`
+  <div class="card calm center stack" style="align-items:center">
+    <div class="bigemoji" aria-hidden="true">🎉</div><div class="hello">Order placed!</div>
+    <span class="pill green">Paid · ${o.status}</span>
+    <div class="small">Order #${o.id} · ${fmtDate(o.date)}</div>
+  </div>
+  <div class="card">${orderLines(o)}<hr style="border:0;border-top:1px solid var(--line);margin:8px 0"><div class="totrow big"><span>Total paid</span><b>${rupee(o.total)}</b></div></div>
+  <div class="card row" style="align-items:flex-start"><span class="ico" aria-hidden="true">📍</span><div><b>Delivering to</b><div class="small">${esc(o.address)}</div></div></div>
+  <button type="button" class="btn" data-go="orders">View my orders</button>
+  <button type="button" class="btn soft" data-go="home">Order something else</button>`};
+};
+V.payfail = () => ({top:custTop("Payment"), body:`
+  <div class="card alert stack">
+    <div class="bigemoji" aria-hidden="true">⚠️</div>
+    <div class="h3">We couldn't verify that payment</div>
+    <p class="small" style="margin:0">No order was placed and it won't appear in your orders. Your cart is exactly as you left it.</p>
+  </div>
+  <button type="button" class="btn" data-go="checkout">Try again</button>
+  <button type="button" class="btn soft" data-go="cart">Back to cart</button>
+  <div class="card tip tiny">In the live app, a failed signature check marks the order "Failed", so a tampered or incomplete payment can never become a placed order.</div>`});
+
+V.orders = () => {
+  const list = S.orders.filter(o => o.user === S.user && o.payment === "Paid");
+  return {top:custTop("My orders"), tabs:"orders", body:`
+  <div><div class="h3">My orders</div><div class="small muted">Your paid orders, newest first.</div></div>
+  ${list.length ? list.map(o => `
+    <div class="card stack" style="gap:6px">
+      <div class="row between"><b>Order #${o.id}</b><span class="pill green">${o.payment} · ${o.status}</span></div>
+      <div class="tiny muted">${fmtDate(o.date)}</div>
+      ${orderLines(o)}
+      <div class="tiny muted">Delivery address: ${esc(o.address)}</div>
+      <div class="totrow"><span>Total paid</span><b style="font-size:17px">${rupee(o.total)}</b></div>
+    </div>`).join("") : `
+    <div class="card center stack" style="align-items:center"><div class="bigemoji" aria-hidden="true">🧾</div><span class="small muted">You haven't placed any orders yet.</span>
+    <button type="button" class="btn" data-go="home">Continue shopping</button></div>`}`};
+};
+
+/* ----- admin ----- */
+V.adminhome = () => ({top:adminTop(), body:`
+  <div class="card navy">
+    <span class="eyebrow">YOUR CONTROL CENTER</span>
+    <div class="hello">Welcome back, Admin! 👋</div>
+    <p class="small muted" style="margin:6px 0 10px">Manage your restaurants and keep everything running smoothly.</p>
+    <span class="pill green">● System active</span>
+  </div>
+  <div class="sec">Quick actions</div>
+  <div class="list">
+    <button type="button" data-act="newRest"><span class="ico" aria-hidden="true">🏪</span><span><span class="t">Add restaurant</span><br><span class="d">Add a new restaurant to FlavorFlow</span></span><span class="go">›</span></button>
+    <button type="button" data-go="restlist"><span class="ico" aria-hidden="true">📋</span><span><span class="t">Show restaurants</span><br><span class="d">${plural(S.restaurants.length,"listing")}: update info or menus, or remove</span></span><span class="go">›</span></button>
+  </div>
+  <div class="card tip small">Try it: add a restaurant or a dish here, then switch to <b>Ankith</b> in the panel. It appears on the customer side straight away.</div>`});
+
+function restForm(mode){
+  const f = S.form.rest || {pic:"🍕"};
+  return `
+  <form class="stack" data-form="rest" novalidate>
+    <div class="field"><label for="r-n">Restaurant name</label><input id="r-n" name="name" maxlength="100" value="${esc(f.name || "")}"></div>
+    <div class="field"><label for="r-c">Cuisine</label><input id="r-c" name="cuisine" maxlength="200" placeholder="e.g. Chinese, Pizza, Desserts" value="${esc(f.cuisine || "")}"></div>
+    <div class="field"><label for="r-r">Rating (0 to 5)</label><input id="r-r" name="rating" type="number" min="0" max="5" step="0.1" inputmode="decimal" value="${esc(f.rating ?? "")}"></div>
+    <div class="field"><span style="font-weight:700;font-size:13.5px" id="r-pl">Picture</span>
+      <input type="hidden" name="pic" value="${esc(f.pic || "🍕")}">
+      <div class="picgrid" role="group" aria-labelledby="r-pl">${PICS.map(p => `<button type="button" data-act="pickPic" data-v="${p}" aria-pressed="${p === (f.pic || "🍕")}" aria-label="Picture ${p}">${p}</button>`).join("")}</div>
+      <span class="tiny muted">The live app takes an image URL here.</span></div>
+    ${errBox()}
+    <button type="submit" class="btn">${mode === "edit" ? "Save changes" : "+ Add restaurant"}</button>
+  </form>`;
+}
+V.addrest = () => ({top:adminTop("Add restaurant"), body:`
+  <div><span class="eyebrow">GROW YOUR FOOD NETWORK</span><div class="h3">Add a new restaurant</div><div class="small muted">It appears to customers as soon as you save it.</div></div>
+  ${restForm("add")}`});
+V.editrest = () => { const r = rest(S.editId); if (!r) return V.restlist(); return {top:adminTop("Update info"), body:`
+  <div><span class="eyebrow">RESTAURANT MANAGEMENT</span><div class="h3">Update ${esc(r.name)}</div><div class="small muted">Change the details customers see.</div></div>
+  ${restForm("edit")}`}; };
+
+V.restlist = () => ({top:adminTop("All restaurants"), body:`
+  <div class="row between"><div><span class="eyebrow">YOUR FOOD NETWORK</span><div class="h3">Restaurant listings</div></div><button type="button" class="btn sm" data-act="newRest">+ Add</button></div>
+  ${S.restaurants.length ? S.restaurants.map(r => { const n = itemsOf(r.id).length; return `
+    <div class="card">
+      <div class="row"><span class="tile sm" style="background:${r.bg}" aria-hidden="true">${r.pic}</span>
+      <div class="grow"><b>${esc(r.name)}</b><div class="small muted">${esc(r.cuisine)}</div></div>
+      <div style="text-align:right"><span class="pill star">★ ${r.rating}/5</span><div class="tiny muted">${plural(n,"dish")}</div></div></div>
+      <div class="row3">
+        <button type="button" class="btn soft" data-act="editRest" data-id="${r.id}">Update info</button>
+        <button type="button" class="btn soft" data-act="editMenu" data-id="${r.id}">Update menu</button>
+        <button type="button" class="btn soft danger" data-act="delAsk" data-id="${r.id}">Delete</button>
+      </div>
+      ${S.confirmDel === r.id ? `<div class="confirm" role="alert" style="margin-top:10px"><span class="small">Delete <b>${esc(r.name)}</b> and its ${plural(n,"dish")}? This can't be undone.</span>
+        <div class="row"><button type="button" class="btn rose sm" data-act="delYes" data-id="${r.id}">Delete</button><button type="button" class="btn soft sm" data-act="delNo">Keep it</button></div></div>` : ""}
+    </div>`; }).join("") : `
+    <div class="card center stack" style="align-items:center"><div class="bigemoji" aria-hidden="true">🍽️</div><b>No restaurants found</b>
+    <span class="small muted">You haven't added any restaurants yet. Start building your food network!</span>
+    <button type="button" class="btn" data-act="newRest">+ Add your first restaurant</button></div>`}`});
+
+V.editmenu = () => {
+  const r = rest(S.editId); if (!r) return V.restlist();
+  const its = itemsOf(r.id), f = S.form.item || {pic:"🍕"};
+  return {top:adminTop("Menu management"), body:`
+  <div class="card warm"><span class="eyebrow">MANAGE YOUR FOOD COLLECTION</span><div class="h3">${esc(r.name)} menu</div><div class="small muted">Every dish has a story!</div></div>
+  <div class="sec">Existing menu items (${its.length})</div>
+  ${its.length ? `<div class="list">${its.map(i => `<div class="li" style="align-items:flex-start"><span class="tile sm" aria-hidden="true">${i.pic}</span><span class="grow">${vtag(i.veg)}<br><span class="t">${esc(i.name)}</span><br><span class="d">${esc(i.desc)}</span></span><b>${rupee(i.price)}</b></div>`).join("")}</div>`
+  : `<div class="card center small muted">No menu items yet. Start by adding your first delicious item!</div>`}
+  <div class="sec">Add new menu item</div>
+  <form class="card stack" data-form="item" novalidate>
+    <div class="field"><label for="i-n">Item name</label><input id="i-n" name="name" maxlength="100" value="${esc(f.name || "")}"></div>
+    <div class="field"><label for="i-p">Price (₹)</label><input id="i-p" name="price" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(f.price ?? "")}"></div>
+    <div class="field"><label for="i-d">Description</label><textarea id="i-d" name="desc" maxlength="200">${esc(f.desc || "")}</textarea></div>
+    <div class="field"><span style="font-weight:700;font-size:13.5px" id="i-pl">Picture</span>
+      <input type="hidden" name="pic" value="${esc(f.pic || "🍕")}">
+      <div class="picgrid" role="group" aria-labelledby="i-pl">${PICS.map(p => `<button type="button" data-act="pickPic" data-v="${p}" aria-pressed="${p === (f.pic || "🍕")}" aria-label="Picture ${p}">${p}</button>`).join("")}</div></div>
+    <label class="check"><input type="checkbox" name="veg" ${f.veg ? "checked" : ""}> 🌱 This is a vegetarian food item</label>
+    ${errBox()}
+    <div class="two"><button type="button" class="btn soft" data-act="clearItem">Clear form</button><button type="submit" class="btn">+ Add menu item</button></div>
+  </form>`};
+};
+
+/* ============ actions ============ */
+const A = {
+  back, logout(){ S.user = null; S.prefill = S.persona === "admin" ? "admin" : ""; toast("You're signed out."); go("signin"); },
+  toSignin(){ S.prefill = ""; S.persona = "customer"; go("signin"); },
+  asAdmin(){ S.persona = "admin"; S.prefill = "admin"; go("signin"); },
+  togglePw(){ captureForms(); S.showPw = !S.showPw; render(); const p = $("#si-p, #su-p"); if (p) p.focus(); },
+  openMenu(d){ S.rid = +d.id; S.f = blankF(); S.more = false; go("menu"); },
+  ftype(d){ S.f.type = d.v; render(); },
+  more(){ S.more = !S.more; render(); },
+  clearF(){ S.f = blankF(); render(); },
+  add(d){ addToCart(+d.id); render(); },
+  botOpen(){ openBot(); render(); },
+  botClose(){ S.bot = false; render(); const b = $(".fab"); if (b) b.focus(); },
+  botAsk(d){ askBot(d.q); },
+  inc(d){ const l = S.cart.find(c => c.iid === +d.id); if (l) l.qty++; render(); },
+  dec(d){ const l = S.cart.find(c => c.iid === +d.id); if (l && l.qty > 1) l.qty--; render(); },
+  remove(d){ const n = item(d.id).name; S.cart = S.cart.filter(c => c.iid !== +d.id); toast(`Removed ${n}`); render(); },
+  clearAsk(){ S.confirmClear = true; render(); },
+  clearNo(){ S.confirmClear = false; render(); },
+  clearYes(){ S.cart = []; S.confirmClear = false; toast("Cart cleared"); render(); },
+  startPay(){ S.payStep = "choose"; go("pay"); },
+  method(d){ S.method = d.v; render(); },
+  payCancel(){ toast("Payment cancelled. Nothing was charged."); go("checkout"); },
+  pay(){
+    S.payStep = "verify"; render();
+    setTimeout(() => {
+      if (S.screen !== "pay") return;
+      if (S.payOutcome === "fail") { go("payfail"); return; }
+      const lines = cartLines();
+      const o = {id:S.nextOrder++, user:S.user, date:new Date().toISOString(), status:"Placed", payment:"Paid", address:me().address,
+        lines:lines.map(c => ({name:c.it.name, qty:c.qty, price:c.it.price})), total:cartTotal()};
+      S.orders.unshift(o); S.lastOrder = o; S.cart = [];
+      go("paid");
+    }, 1500);
+  },
+  newRest(){ S.form.rest = {pic:"🍕"}; go("addrest"); },
+  editRest(d){ S.editId = +d.id; S.form.rest = {...rest(d.id)}; go("editrest"); },
+  editMenu(d){ S.editId = +d.id; S.form.item = {pic:"🍕"}; go("editmenu"); },
+  delAsk(d){ S.confirmDel = +d.id; render(); },
+  delNo(){ S.confirmDel = null; render(); },
+  delYes(d){
+    const r = rest(d.id), gone = new Set(itemsOf(r.id).map(i => i.id));
+    S.restaurants = S.restaurants.filter(x => x.id !== r.id);
+    S.items = S.items.filter(i => !gone.has(i.id));
+    S.cart = S.cart.filter(c => !gone.has(c.iid));
+    S.confirmDel = null; toast(`${r.name} was deleted`); render();
+  },
+  pickPic(d, el){
+    const form = el.closest("form");
+    form.querySelector('input[name="pic"]').value = d.v;
+    form.querySelectorAll("[data-act=pickPic]").forEach(b => b.setAttribute("aria-pressed", b === el));
+  },
+  clearItem(){ S.form.item = {pic:"🍕"}; S.err = ""; render(); }
+};
+
+function captureForms(){
+  document.querySelectorAll("#app form[data-form]").forEach(f => {
+    const name = f.dataset.form, o = {};
+    new FormData(f).forEach((v,k) => o[k] = v);
+    if (name === "signin") S.prefill = o.username || "";
+    else if (name === "item") { o.veg = !!f.querySelector('[name="veg"]:checked'); S.form.item = o; }
+    else if (name === "rest") S.form.rest = {...(S.form.rest || {}), ...o};
+    else S.form[name] = o;
+  });
+}
+
+const FORMS = {
+  signup(o){
+    S.form.signup = o;
+    const u = (o.username || "").trim();
+    if (!u || !o.password || !o.email.trim() || !o.mobile.trim() || !o.address.trim()) return fail("Please fill in every field.");
+    if (u.toLowerCase() === "admin") return fail("That username is reserved.");
+    if (S.users[u]) return fail("That username is already taken. Try another one.");
+    if (!/^\S+@\S+\.\S+$/.test(o.email.trim())) return fail("Enter a valid email address.");
+    if (!/^\d{10}$/.test(o.mobile.trim())) return fail("Your mobile number should be 10 digits.");
+    S.users[u] = {username:u, email:o.email.trim(), mobile:o.mobile.trim(), address:o.address.trim()};
+    S.form.signup = {}; S.prefill = u; S.showPw = false;
+    toast("Account created! Sign in to continue.");
+    go("signin");
+  },
+  signin(o){
+    const u = (o.username || "").trim();
+    S.prefill = u;
+    if (!u || !o.password) return fail("Enter your username and password.");
+    if (S.signinOutcome === "wrong" || !S.users[u]) return fail("Invalid username or password.");
+    S.user = u; S.showPw = false;
+    if (S.users[u].admin) { S.persona = "admin"; toast("Signed in as admin"); go("adminhome"); }
+    else { S.persona = "customer"; go("home"); }
+  },
+  bot(o, form){ const q = o.q || ""; form.reset(); askBot(q); },
+  rest(o){
+    const editing = S.screen === "editrest";
+    S.form.rest = {...(S.form.rest || {}), ...o};
+    const name = (o.name || "").trim(), cuisine = (o.cuisine || "").trim(), rating = parseFloat(o.rating);
+    if (!name || !cuisine || o.rating === "") return fail("Fill in the name, cuisine and rating.");
+    if (isNaN(rating) || rating < 0 || rating > 5) return fail("Rating must be between 0 and 5.");
+    if (S.restaurants.some(r => r.name.toLowerCase() === name.toLowerCase() && (!editing || r.id !== S.editId))) return fail(`A restaurant called "${name}" is already listed.`);
+    if (editing) { Object.assign(rest(S.editId), {name, cuisine, rating, pic:o.pic}); toast("Restaurant updated"); }
+    else { S.restaurants.push({id:S.nextR++, name, cuisine, rating, pic:o.pic, bg:"#FFE3D3"}); toast(`${name} added. Now give it a menu.`); }
+    S.form.rest = {pic:"🍕"};
+    go("restlist");
+  },
+  item(o, form){
+    o.veg = !!form.querySelector('[name="veg"]:checked');
+    S.form.item = o;
+    const name = (o.name || "").trim(), desc = (o.desc || "").trim(), price = parseFloat(o.price);
+    if (!name || !desc || o.price === "") return fail("Fill in the name, price and description.");
+    if (isNaN(price) || price <= 0) return fail("Price must be more than ₹0.");
+    if (itemsOf(S.editId).some(i => i.name.toLowerCase() === name.toLowerCase())) return fail(`"${name}" is already on this menu.`);
+    S.items.push({id:S.nextI++, rid:S.editId, name, desc, price, veg:o.veg, pic:o.pic, tags:[]});
+    S.form.item = {pic:"🍕"}; S.err = "";
+    toast(`${name} added. Customers can order it now.`);
+    render();
+  }
+};
+function fail(msg){
+  S.err = msg; render();
+  const e = $(".err"); if (e) e.scrollIntoView({block:"center"});
+}
+
+/* ============ render ============ */
+let lastScreen = null;
+function render(nav){
+  const v = V[S.screen]();
+  const bodyEl = $("#body");
+  const keep = !nav && bodyEl && lastScreen === S.screen ? bodyEl.scrollTop : 0;
+  const active = document.activeElement;
+  const refocus = !nav && active && active.closest && active.closest("#app") && active.dataset && (active.dataset.act || active.dataset.go)
+    ? `[data-act="${active.dataset.act || ""}"][data-id="${active.dataset.id || ""}"][data-v="${active.dataset.v || ""}"]` : null;
+  $("#app").innerHTML = (v.top || "") + `<div class="body" id="body" tabindex="-1">${v.body}</div>` + (v.tabs ? tabs(v.tabs) : "") + (v.overlay || "") +
+    (S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : "");
+  $("#body").scrollTop = keep;
+  lastScreen = S.screen;
+  const msgs = $("#msgs"); if (msgs) msgs.scrollTop = msgs.scrollHeight;
+  if (S.bot && S.screen === "menu") { const i = $(".botform input"); if (i && !S.botBusy) i.focus({preventScroll:true}); }
+  else if (nav) $("#body").focus({preventScroll:true});
+  else if (refocus) {
+    const sel = [...document.querySelectorAll("#app [data-act],#app [data-go]")].find(b =>
+      (b.dataset.act || "") === (active.dataset.act || "") && (b.dataset.id || "") === (active.dataset.id || "") && (b.dataset.v || "") === (active.dataset.v || "") && (b.dataset.go || "") === (active.dataset.go || ""));
+    if (sel && !sel.disabled) sel.focus({preventScroll:true});
+  }
+  updatePanel();
+}
+function currentJump(){
+  if (S.screen === "menu" && S.bot) return "bot";
+  if (S.screen === "menu" && !filtered().length) return "nomatch";
+  if (S.screen === "cart" && !cartLines().length) return "emptycart";
+  return S.screen;
+}
+function updatePanel(){
+  document.querySelectorAll("[data-persona]").forEach(b => b.setAttribute("aria-pressed", b.dataset.persona === S.persona));
+  document.querySelectorAll("[data-signin]").forEach(b => b.setAttribute("aria-pressed", b.dataset.signin === S.signinOutcome));
+  document.querySelectorAll("[data-pay]").forEach(b => b.setAttribute("aria-pressed", b.dataset.pay === S.payOutcome));
+  const cj = currentJump();
+  document.querySelectorAll("#jump [data-j]").forEach(b => b.classList.toggle("on", b.dataset.j === cj));
+  const j = JUMPS.find(x => x[0] === cj) || [];
+  const w = WHY[cj];
+  if (w) $("#why").innerHTML = `<h2>Why this screen</h2><span class="tag">${j[1]} · ${esc(j[2])}</span><div><strong>${w[0]}</strong></div><div style="margin-top:4px">${w[1]}</div><div class="ev"><b>In the code:</b> ${w[2]}</div>`;
+}
+function buildJump(){
+  $("#jump").innerHTML = JUMPS.map(x => x.length === 1 ? `<div class="grp">${x[0]}</div>`
+    : `<button type="button" data-j="${x[0]}"><span class="lv">${x[1]}</span>${esc(x[2])}</button>`).join("");
+}
+
+/* ============ events ============ */
+$("#app").addEventListener("click", e => {
+  const el = e.target.closest("[data-go],[data-act]");
+  if (!el || el.disabled) return;
+  if (el.dataset.go) { go(el.dataset.go); return; }
+  const fn = A[el.dataset.act];
+  if (fn) fn(el.dataset, el);
+});
+$("#app").addEventListener("submit", e => {
+  const f = e.target.closest("form[data-form]"); if (!f) return;
+  e.preventDefault();
+  const o = {}; new FormData(f).forEach((v,k) => o[k] = v);
+  S.err = "";
+  FORMS[f.dataset.form](o, f);
+});
+$("#app").addEventListener("input", e => {
+  const k = e.target.dataset && e.target.dataset.f; if (!k) return;
+  S.f[k] = e.target.value;
+  const ml = $("#menulist"); if (ml) ml.innerHTML = menuList();
+  updatePanel();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && S.bot) { A.botClose(); }
+});
+document.querySelector(".panel").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "reset") { S = fresh(S); render(true); return; }
+  if (b.dataset.j) { jump(b.dataset.j); return; }
+  if (b.dataset.signin) { S.signinOutcome = b.dataset.signin; updatePanel(); return; }
+  if (b.dataset.pay) { S.payOutcome = b.dataset.pay; updatePanel(); return; }
+  if (b.dataset.persona) {
+    S.persona = b.dataset.persona; S.err = ""; S.bot = false;
+    if (S.persona === "admin") { if (S.user === "admin") go("adminhome"); else { S.user = null; S.prefill = "admin"; go("signin"); } }
+    else { if (S.user && S.user !== "admin") go("home"); else { S.user = null; S.prefill = ""; go("welcome"); } }
+  }
+});
+
+buildJump();
+render(true);
+</script>
+</body>
+</html>
